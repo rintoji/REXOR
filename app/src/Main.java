@@ -1,10 +1,51 @@
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Scanner;
+import javax.swing.SwingUtilities;
 
 class Main {
     public static void main(String[] args) {
+        if (args.length > 0) {
+            String option = args[0].toLowerCase();
+            if (option.equals("--terminal") || option.equals("-t")) {
+                terminal();
+                return;
+            }
+            if (option.equals("--help") || option.equals("-h")) {
+                printHelp();
+                return;
+            }
+            System.err.println("Unknown option: " + args[0]);
+            printHelp();
+            return;
+        }
+
+        // The window and every Swing change must be created on the EDT.
+        SwingUtilities.invokeLater(() -> {
+            CollaborationManager manager = new CollaborationManager();
+            new Graphics(manager);
+        });
+    }
+
+    private static void printHelp() {
+        System.out.println("""
+                REXOR — Research, Review, Refine
+
+                  java -jar rexor-0.1.0.jar             open the window (default)
+                  java -jar rexor-0.1.0.jar --terminal  use the text console
+                  java -jar rexor-0.1.0.jar --help      show this help
+
+                The API key is read from api-key.txt. If it is missing, REXOR asks
+                for it once and saves it.
+
+                Inside the window: Enter sends a task, Ctrl+/ opens commands
+                (work, research, files, read, save, key, clear, help, quit).
+                Type "work" to switch to the file agent, which edits only
+                inside the rexor-workspace/ folder. "save <file>" writes the
+                last research answer there, and "read <file>" shows it and
+                lets the file agent see it.""");
+    }
+
+    public static void terminal() {
         System.out.println("REXOR - Research, Review, Refine");
 
         Scanner scanner = new Scanner(System.in);
@@ -33,31 +74,26 @@ class Main {
 
     /** Asks for the key only when api-key.txt is missing or empty, then saves it. */
     private static boolean ensureApiKey(Scanner scanner) {
-        Path file = Path.of("api-key.txt");
-        if (Files.exists(file)) {
-            try {
-                if (!Files.readString(file).trim().isEmpty()) return true;
-            } catch (IOException ignored) {
-                // Fall through and ask for the key.
-            }
-        }
+        if (AIService.hasApiKey()) return true;
 
         System.out.println("No API key found.");
-        String key = "";
-        while (key.isEmpty()) {
+        while (true) {
             System.out.print("Paste your OpenRouter key (sk-or-v1-...): ");
             if (!scanner.hasNextLine()) return false;
-            key = scanner.nextLine().trim();
-            if (key.isEmpty()) System.out.println("The key can't be empty. Try again.");
-        }
+            String key = scanner.nextLine().trim();
+            if (key.isEmpty()) {
+                System.out.println("The key can't be empty. Try again.");
+                continue;
+            }
 
-        try {
-            Files.writeString(file, key + "\n");
-            System.out.println("Saved to api-key.txt - you won't be asked again.");
-            return true;
-        } catch (IOException e) {
-            System.out.println("Could not save api-key.txt: " + e.getMessage());
-            return false;
+            try {
+                AIService.saveKey(key);
+                System.out.println("Saved to " + AIService.KEY_FILE + " - you won't be asked again.");
+                return true;
+            } catch (IOException e) {
+                System.out.println("Could not save " + AIService.KEY_FILE + ": " + e.getMessage());
+                return false;
+            }
         }
     }
 }
