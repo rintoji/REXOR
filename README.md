@@ -46,7 +46,7 @@ work -> File agent -> read snapshot -> @@FILE blocks -> written files
 
 ## Using the window
 
-`java -jar rexor-0.1.0.jar` opens the chat window. Type a task and press
+`java -jar rexor-0.2.0.jar` opens the chat window. Type a task and press
 **Enter**. The answer streams into the chat while the status line shows which
 round is running (research → review).
 
@@ -97,7 +97,7 @@ two sides of REXOR can hand work to each other. `read notes.txt` shows that
 file and also lets the file agent see it in full on its next request — no
 paths, just the file name inside `rexor-workspace/`.
 
-Prefer the console? Run `java -jar rexor-0.1.0.jar --terminal`.
+Prefer the console? Run `java -jar rexor-0.2.0.jar --terminal`.
 
 ## Architecture Overview
 
@@ -193,7 +193,7 @@ No frameworks, no external libraries, no build tool, no environment variables.
 REXOR uses OpenRouter's free model, so no payment is needed.
 
 1. Create a key at https://openrouter.ai/keys (starts with `sk-or-v1-`).
-2. Run `java -jar rexor-0.1.0.jar` from the folder that has the JAR. On the
+2. Run `java -jar rexor-0.2.0.jar` from the folder that has the JAR. On the
    first run REXOR asks for the key and saves it to `api-key.txt` (gitignored),
    so you are asked only once.
 3. To skip the prompt, paste the key into `api-key.txt` yourself before starting.
@@ -204,8 +204,8 @@ No JAR? Build it from source:
 
 ```bash
 javac -d out app/src/*.java
-jar --create --file rexor-0.1.0.jar --main-class Main -C out .
-java -jar rexor-0.1.0.jar
+jar --create --file rexor-0.2.0.jar --main-class Main -C out .
+java -jar rexor-0.2.0.jar
 ```
 
 Or just click **Run** in IntelliJ. Set the run configuration's working

@@ -3,3 +3,4 @@ out/
 *.iml
 api-key.txt
 rexor-workspace/
+rexor-*.jar

@@ -30,9 +30,9 @@ class Main {
         System.out.println("""
                 REXOR — Research, Review, Refine
 
-                  java -jar rexor-0.1.0.jar             open the window (default)
-                  java -jar rexor-0.1.0.jar --terminal  use the text console
-                  java -jar rexor-0.1.0.jar --help      show this help
+                  java -jar rexor-0.2.0.jar             open the window (default)
+                  java -jar rexor-0.2.0.jar --terminal  use the text console
+                  java -jar rexor-0.2.0.jar --help      show this help
 
                 The API key is read from api-key.txt. If it is missing, REXOR asks
                 for it once and saves it.
