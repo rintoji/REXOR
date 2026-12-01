@@ -1,10 +1,12 @@
+
+
+# REXOR
+
 <div align="center">
 
 <img src="docs/REXOR.Dark_gray.png" alt="REXOR" width="200">
 
-# REXOR
-
-**Research that pushes back. File work that stays in bounds.**
+**Where Agents Work Together..**
 
 [![Latest release](https://img.shields.io/github/v/release/rintoji/REXOR?style=flat-square&color=1F6FEB&label=release)](https://github.com/rintoji/REXOR/releases/latest)
 [![Java 17+](https://img.shields.io/badge/Java-17%2B-ED8B00?style=flat-square&logo=openjdk&logoColor=white)](#build-from-source)
@@ -72,7 +74,7 @@ or installed app from a menu usually starts in your home folder, so
 
 Each clip plays inline with pause and seek controls.
 
-### 01 · Work agent · `0:22`
+### 01 · Work agent 
 
 https://github.com/user-attachments/assets/57dd8ecb-7923-4150-a1a8-67a8d5260ae3
 
@@ -80,7 +82,7 @@ The File agent reads and writes files inside `rexor-workspace/`.
 
 ---
 
-### 02 · Research agent · `0:19`
+### 02 · Research agent 
 
 https://github.com/user-attachments/assets/020a4c78-3ac7-435f-a1c2-62a1fa0fc2a1
 
@@ -88,7 +90,7 @@ The Researcher drafts an answer, the Reviewer challenges it, and they refine it.
 
 ---
 
-### 03 · Light / dark mode · `0:08`
+### 03 · Light / dark mode 
 
 https://github.com/user-attachments/assets/563ab101-fa65-435b-ada1-01f1da92dc55
 
