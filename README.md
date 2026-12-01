@@ -10,7 +10,7 @@
 [![Java 17+](https://img.shields.io/badge/Java-17%2B-ED8B00?style=flat-square&logo=openjdk&logoColor=white)](#build-from-source)
 [![MIT license](https://img.shields.io/badge/license-MIT-3DA639?style=flat-square)](LICENSE)
 
-[Download](#download) · [Commands](#commands) · [File mode](#file-mode) · [How it works](#how-it-works) · [Build](#build-from-source)
+[Download](#download) · [Demos](#demos) · [Commands](#commands) · [File mode](#file-mode) · [How it works](#how-it-works) · [Build](#build-from-source)
 
 </div>
 
@@ -64,8 +64,18 @@ or installed app from a menu usually starts in your home folder, so
 - **Command field** — press **Ctrl+/** for a centred, themed command box with
   live autocomplete.
 - **Two themes** — start dark, switch with `light`, return with `dark`.
-- **Animated logo** — softly fades through every logo in `docs/`.
+- **Animated logo** — softly fades through every logo in `docs/`, with a
+  `logo` command to show or hide it.
 - **Friendly first run** — no popups; the key is entered inside the window.
+
+## Demos
+
+Click a preview to watch the full clip.
+
+| **Work agent** | **Research agent** | **Light / dark mode** |
+| :---: | :---: | :---: |
+| [![Work agent demo](docs/demos/work-agent.webp)](docs/demos/work-agent.mp4) | [![Research agent demo](docs/demos/research-agent.webp)](docs/demos/research-agent.mp4) | [![Light and dark mode demo](docs/demos/themes.webp)](docs/demos/themes.mp4) |
+| Reads and writes files inside `rexor-workspace/` | Drafts, reviews, and refines the answer | Switches the whole window theme |
 
 ## How it works
 
