@@ -41,11 +41,11 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          mkdir -p out dist
+          mkdir -p out dist input
           javac --release 17 -Xlint:all -d out app/src/*.java
-          jar --create --file "rexor-${version}.jar" --main-class Main -C out .
+          jar --create --file "input/rexor-${version}.jar" --main-class Main -C out .
           jpackage --type app-image --name REXOR --app-version "$version" \
-            --input . --main-jar "rexor-${version}.jar" --main-class Main \
+            --input input --main-jar "rexor-${version}.jar" --main-class Main \
             --icon packaging/rexor.png --dest dist
           mkdir -p REXOR.AppDir
           cp -r dist/REXOR/* REXOR.AppDir/
@@ -85,17 +85,18 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: Install WiX
+        shell: pwsh
         run: choco install wixtoolset -y --no-progress
       - name: Build EXE
         shell: bash
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          mkdir -p out dist
+          mkdir -p out dist input
           javac --release 17 -Xlint:all -d out app/src/*.java
-          jar --create --file "rexor-${version}.jar" --main-class Main -C out .
+          jar --create --file "input/rexor-${version}.jar" --main-class Main -C out .
           jpackage --type exe --name REXOR --app-version "$version" \
-            --input . --main-jar "rexor-${version}.jar" --main-class Main \
+            --input input --main-jar "rexor-${version}.jar" --main-class Main \
             --icon packaging/REXOR.ico --dest dist \
             --win-menu --win-shortcut --win-dir-chooser \
             --description "Research that pushes back. File work that stays in bounds."
@@ -125,6 +126,12 @@ jobs:
             notes="release-notes.md"
             printf 'REXOR %s\n' "$GITHUB_REF_NAME" > "$notes"
           fi
-          gh release create "$GITHUB_REF_NAME" artifacts/* \
-            --title "REXOR ${GITHUB_REF_NAME}" \
-            --notes-file "$notes"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "REXOR ${GITHUB_REF_NAME}" --notes-file "$notes" --latest
+          else
+            gh release create "$GITHUB_REF_NAME" artifacts/* \
+              --title "REXOR ${GITHUB_REF_NAME}" \
+              --notes-file "$notes" \
+              --latest
+          fi
