@@ -38,7 +38,7 @@ class Main {
                 for it once and saves it.
 
                 Inside the window: Enter sends a task, Ctrl+/ opens commands
-                (work, research, files, read, save, key, light, dark, clear,
+                (work, research, files, read, save, key, light, dark, logo, clear,
                 help, quit).
                 Type "work" to switch to the file agent, which edits only
                 inside the rexor-workspace/ folder. "save <file>" writes the

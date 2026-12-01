@@ -96,6 +96,7 @@ field only runs commands; it never sends text as a task. **Esc** closes it.
 | `key` | Open the key field |
 | `key <your-key>` | Save the key directly |
 | `light` / `dark` | Switch theme |
+| `logo` | Show or hide the animated logo |
 | `clear` | Clear the chat |
 | `help` | List the commands |
 | `quit` | Close REXOR |

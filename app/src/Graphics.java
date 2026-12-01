@@ -39,7 +39,7 @@ public class Graphics extends JPanel {
 
     /** Commands offered while typing. Arguments are hints, not required. */
     private static final String[] COMMAND_USAGE = {
-            "clear", "dark", "files", "help", "key", "light", "quit",
+            "clear", "dark", "files", "help", "key", "light", "logo", "quit",
             "read <file>", "research", "save [file]", "work [request]"
     };
 
@@ -64,6 +64,7 @@ public class Graphics extends JPanel {
               key             save your OpenRouter key
               light           switch to light mode
               dark            switch back to dark mode
+              logo            show or hide the animated logo
               clear           clear the chat
               quit            close REXOR
               help            show this list""";
@@ -79,6 +80,7 @@ public class Graphics extends JPanel {
     private final JList<String> suggestions;
     private final DefaultListModel<String> suggestionModel;
     private final JLabel status;
+    private final Logo logo;
     private final Timer thinkingTimer;
 
     private final CollaborationManager manager;
@@ -88,6 +90,7 @@ public class Graphics extends JPanel {
     private boolean fileMode;
     private boolean pendingFileMode;
     private boolean choosing;
+    private boolean logoVisible = true;
     private String pendingTask;
     private int dots;
     private String statusPrefix = "";
@@ -159,9 +162,10 @@ public class Graphics extends JPanel {
         basePanel.add(south, BorderLayout.SOUTH);
 
         List<ImageIcon> logos = loadLogos();
-        if (!logos.isEmpty()) {
+        logo = logos.isEmpty() ? null : new Logo(logos);
+        if (logo != null) {
             frame.setIconImage(logos.get(0).getImage());
-            basePanel.add(new Logo(logos), BorderLayout.EAST);
+            basePanel.add(logo, BorderLayout.EAST);
         }
 
         // Command field: one component, centred over the chat when it is needed.
@@ -366,7 +370,7 @@ public class Graphics extends JPanel {
         pendingTask = null;
         commandField.setEchoChar((char) 0);      // plain text for commands
         commandField.setText("");
-        setStatus("Commands: work · research · files · read · save · key · light · dark · help");
+        setStatus("Commands: work · research · files · read · save · key · light · dark · logo · help");
         showBar();
     }
 
@@ -549,6 +553,10 @@ public class Graphics extends JPanel {
             setStatus("Dark mode.");
             return;
         }
+        if (text.equalsIgnoreCase("logo")) {
+            toggleLogo();
+            return;
+        }
         if (text.equalsIgnoreCase("quit") || text.equalsIgnoreCase("exit")) {
             frame.dispose();
             System.exit(0);
@@ -675,6 +683,18 @@ public class Graphics extends JPanel {
         }
     }
 
+    private void toggleLogo() {
+        if (logo == null) {
+            setStatus("No logo found.");
+            return;
+        }
+        logoVisible = !logoVisible;
+        logo.setVisible(logoVisible);
+        basePanel.revalidate();
+        basePanel.repaint();
+        setStatus(logoVisible ? "Logo shown." : "Logo hidden.");
+    }
+
     // ---------------------------------------------------------------- drawing
 
     /** Paints every part of the window in one palette. */
@@ -759,31 +779,71 @@ public class Graphics extends JPanel {
         chat.setCaretPosition(chat.getDocument().getLength());
     }
 
-    /** Every PNG in docs/ (or next to the jar), scaled down for the corner. */
+    /** Every PNG in docs/ (next to the app/jar, or bundled inside the jar). */
     private static List<ImageIcon> loadLogos() {
         List<File> folders = new ArrayList<>();
         folders.add(new File("docs"));
         try {
-            File jar = new File(Graphics.class.getProtectionDomain()
+            File src = new File(Graphics.class.getProtectionDomain()
                     .getCodeSource().getLocation().toURI());
-            folders.add(new File(jar.isFile() ? jar.getParentFile() : jar, "docs"));
+            File home = src.isFile() ? src.getParentFile() : src;
+            folders.add(new File(home, "docs"));          // next to jar / app-image lib
+            folders.add(new File(home, "../docs"));       // jpackage: lib/app -> lib/docs
+            folders.add(new File(home, "../../docs"));    // jpackage: lib/app -> app/docs
         } catch (Exception ignored) {
             // No code source (e.g. some launchers) — just use the folders we have.
         }
 
         for (File folder : folders) {
-            File[] files = folder.listFiles((dir, name) -> name.toLowerCase().endsWith(".png"));
-            if (files == null || files.length == 0) continue;
-
-            java.util.Arrays.sort(files);
-            List<ImageIcon> logos = new ArrayList<>();
-            for (File file : files) {
-                ImageIcon raw = new ImageIcon(file.getAbsolutePath());
-                if (raw.getIconWidth() > 0) logos.add(scale(raw));
-            }
+            List<ImageIcon> logos = loadLogosFromFolder(folder);
             if (!logos.isEmpty()) return logos;
         }
-        return new ArrayList<>();
+        return loadLogosFromResource();
+    }
+
+    private static List<ImageIcon> loadLogosFromFolder(File folder) {
+        File[] files = folder.listFiles((dir, name) -> name.toLowerCase().endsWith(".png"));
+        if (files == null || files.length == 0) return new ArrayList<>();
+
+        java.util.Arrays.sort(files);
+        List<ImageIcon> logos = new ArrayList<>();
+        for (File file : files) {
+            ImageIcon raw = new ImageIcon(file.getAbsolutePath());
+            if (raw.getIconWidth() > 0) logos.add(scale(raw));
+        }
+        return logos;
+    }
+
+    /** Fallback for releases where docs/ is bundled inside the jar. */
+    private static List<ImageIcon> loadLogosFromResource() {
+        List<ImageIcon> logos = new ArrayList<>();
+        try {
+            java.net.URL code = Graphics.class.getProtectionDomain()
+                    .getCodeSource().getLocation();
+            File src = new File(code.toURI());
+            if (!src.isFile() || !src.getName().endsWith(".jar")) return logos;
+
+            try (java.util.jar.JarFile jar = new java.util.jar.JarFile(src)) {
+                List<String> names = new ArrayList<>();
+                java.util.Enumeration<java.util.jar.JarEntry> entries = jar.entries();
+                while (entries.hasMoreElements()) {
+                    String name = entries.nextElement().getName();
+                    if (name.startsWith("docs/") && name.toLowerCase().endsWith(".png")) {
+                        names.add(name);
+                    }
+                }
+                java.util.Collections.sort(names);
+                for (String name : names) {
+                    java.net.URL url = Graphics.class.getResource("/" + name);
+                    if (url == null) continue;
+                    ImageIcon raw = new ImageIcon(url);
+                    if (raw.getIconWidth() > 0) logos.add(scale(raw));
+                }
+            }
+        } catch (Exception ignored) {
+            // No bundled logos — the window still works without the corner image.
+        }
+        return logos;
     }
 
     /** Fits a logo inside LOGO_SIZE without stretching it. */
@@ -817,6 +877,7 @@ public class Graphics extends JPanel {
         }
 
         private void tick() {
+            if (!isShowing()) return;  // pause the animation when hidden
             if (hold > 0) {
                 hold--;
                 return;
