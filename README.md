@@ -72,10 +72,27 @@ or installed app from a menu usually starts in your home folder, so
 
 Click a preview to watch the full clip.
 
-| **Work agent** | **Research agent** | **Light / dark mode** |
-| :---: | :---: | :---: |
-| [![Work agent demo](docs/demos/work-agent.webp)](docs/demos/work-agent.mp4) | [![Research agent demo](docs/demos/research-agent.webp)](docs/demos/research-agent.mp4) | [![Light and dark mode demo](docs/demos/themes.webp)](docs/demos/themes.mp4) |
-| Reads and writes files inside `rexor-workspace/` | Drafts, reviews, and refines the answer | Switches the whole window theme |
+### 01 · Work agent · `0:22`
+
+[![Work agent demo](docs/demos/work-agent.webp)](docs/demos/work-agent.mp4)
+
+The File agent reads and writes files inside `rexor-workspace/`.
+
+---
+
+### 02 · Research agent · `0:19`
+
+[![Research agent demo](docs/demos/research-agent.webp)](docs/demos/research-agent.mp4)
+
+The Researcher drafts an answer, the Reviewer challenges it, and they refine it.
+
+---
+
+### 03 · Light / dark mode · `0:08`
+
+[![Light and dark mode demo](docs/demos/themes.webp)](docs/demos/themes.mp4)
+
+Switch the whole window theme with the `light` and `dark` commands.
 
 ## How it works
 
