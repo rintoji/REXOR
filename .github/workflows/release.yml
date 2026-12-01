@@ -1,0 +1,130 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-jar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build JAR
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p out
+          javac --release 17 -Xlint:all -d out app/src/*.java
+          jar --create --file "rexor-${version}.jar" --main-class Main -C out .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar
+          path: rexor-*.jar
+
+  build-appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build AppImage
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p out dist
+          javac --release 17 -Xlint:all -d out app/src/*.java
+          jar --create --file "rexor-${version}.jar" --main-class Main -C out .
+          jpackage --type app-image --name REXOR --app-version "$version" \
+            --input . --main-jar "rexor-${version}.jar" --main-class Main \
+            --icon packaging/rexor.png --dest dist
+          mkdir -p REXOR.AppDir
+          cp -r dist/REXOR/* REXOR.AppDir/
+          cat > REXOR.AppDir/AppRun <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/bin/REXOR" "$@"
+          EOF
+          chmod +x REXOR.AppDir/AppRun
+          cp packaging/rexor.png REXOR.AppDir/rexor.png
+          ln -sf rexor.png REXOR.AppDir/.DirIcon
+          cat > REXOR.AppDir/rexor.desktop <<'EOF'
+          [Desktop Entry]
+          Name=REXOR
+          Comment=Research that pushes back. File work that stays in bounds.
+          Exec=REXOR
+          Icon=rexor
+          Type=Application
+          Categories=Utility;Development;
+          Terminal=false
+          EOF
+          curl -fsSL -o appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool REXOR.AppDir "REXOR-${version}-x86_64.AppImage"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: REXOR-*-x86_64.AppImage
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install WiX
+        run: choco install wixtoolset -y --no-progress
+      - name: Build EXE
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p out dist
+          javac --release 17 -Xlint:all -d out app/src/*.java
+          jar --create --file "rexor-${version}.jar" --main-class Main -C out .
+          jpackage --type exe --name REXOR --app-version "$version" \
+            --input . --main-jar "rexor-${version}.jar" --main-class Main \
+            --icon packaging/REXOR.ico --dest dist \
+            --win-menu --win-shortcut --win-dir-chooser \
+            --description "Research that pushes back. File work that stays in bounds."
+          mv dist/REXOR-*.exe "REXOR-${version}.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: REXOR-*.exe
+
+  publish:
+    needs: [build-jar, build-appimage, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          notes="release-notes-v${version}.md"
+          if [ ! -f "$notes" ]; then
+            notes="release-notes.md"
+            printf 'REXOR %s\n' "$GITHUB_REF_NAME" > "$notes"
+          fi
+          gh release create "$GITHUB_REF_NAME" artifacts/* \
+            --title "REXOR ${GITHUB_REF_NAME}" \
+            --notes-file "$notes"

@@ -1,5 +1,7 @@
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import java.awt.*;
 import java.awt.event.*;
 import java.io.File;
@@ -18,25 +20,37 @@ import java.util.concurrent.ExecutionException;
  */
 @SuppressWarnings("serial")
 public class Graphics extends JPanel {
-    private static final Color BG       = new Color(0x1F1F21);
-    private static final Color CHAT_BG  = new Color(0x38383A);
-    private static final Color INPUT_BG = new Color(0x262728);
-    private static final Color TEXT     = new Color(0xFFFFFF);
-    private static final Color MUTED    = new Color(0x858585);
-    private static final Color ACCENT   = new Color(0xE2F2FC);
-    private static final Color POPUP_BG = new Color(0x242426);
-    private static final Color BORDER   = new Color(70, 70, 78);
+    /** One colour set for the whole window. */
+    private record Palette(Color bg, Color chat, Color input, Color text, Color muted,
+                           Color accent, Color popup, Color border) { }
+
+    private static final Palette DARK = new Palette(
+            new Color(0x1F1F21), new Color(0x38383A), new Color(0x262728),
+            new Color(0xFFFFFF), new Color(0x858585), new Color(0xE2F2FC),
+            new Color(0x242426), new Color(70, 70, 78));
+
+    private static final Palette LIGHT = new Palette(
+            new Color(0xF3F3F4), new Color(0xFFFFFF), new Color(0xF0F0F2),
+            new Color(0x1B1B1D), new Color(0x6E6E73), new Color(0x1F5F8B),
+            new Color(0xFFFFFF), new Color(0xC9C9CF));
+
     private static final int   LOGO_SIZE = 110;
+    private static final int   SUGGEST_ROW = 28;
+
+    /** Commands offered while typing. Arguments are hints, not required. */
+    private static final String[] COMMAND_USAGE = {
+            "clear", "dark", "files", "help", "key", "light", "quit",
+            "read <file>", "research", "save [file]", "work [request]"
+    };
 
     private static final String WELCOME = """
             Welcome to REXOR.
 
-            Type a task below and press Enter. Two agents will work on it:
-            one writes an answer, the other reviews it until it is good enough.
+            Ask a question and press Enter — a Researcher drafts the answer,
+            a Reviewer challenges it, and they refine it together.
 
-            Type "work" to switch to the file agent and edit files inside
-            rexor-workspace/. Ctrl+/ opens commands: work, research, files,
-            read, key, clear, help, quit.""";
+            Type "work" to switch to the File agent and edit files inside
+            rexor-workspace/. Press Ctrl+/ for commands, with autocomplete.""";
 
     private static final String HELP = """
 
@@ -48,6 +62,8 @@ public class Graphics extends JPanel {
               read <file>     show a file and let the agent see it
               save [file]     save the last answer (default: answer.txt)
               key             save your OpenRouter key
+              light           switch to light mode
+              dark            switch back to dark mode
               clear           clear the chat
               quit            close REXOR
               help            show this list""";
@@ -56,16 +72,22 @@ public class Graphics extends JPanel {
     private final JPanel basePanel;
     private final JLayeredPane layeredPane;
     private final JTextArea chat;
+    private final JScrollPane chatScroll;
     private final JTextField input;
+    private final JLabel title;
     private final JPasswordField commandField;
+    private final JList<String> suggestions;
+    private final DefaultListModel<String> suggestionModel;
     private final JLabel status;
     private final Timer thinkingTimer;
 
     private final CollaborationManager manager;
+    private Palette palette = DARK;
     private boolean busy;
     private boolean keyMode;
     private boolean fileMode;
     private boolean pendingFileMode;
+    private boolean choosing;
     private String pendingTask;
     private int dots;
     private String statusPrefix = "";
@@ -81,16 +103,16 @@ public class Graphics extends JPanel {
 
         layeredPane = new JLayeredPane();
         layeredPane.setOpaque(true);
-        layeredPane.setBackground(BG);
+        layeredPane.setBackground(palette.bg());
 
         basePanel = new JPanel(new BorderLayout());
         basePanel.setOpaque(true);
-        basePanel.setBackground(BG);
+        basePanel.setBackground(palette.bg());
         basePanel.setBorder(new EmptyBorder(0, 50, 24, 50));
 
-        JLabel title = new JLabel("REXOR", SwingConstants.CENTER);
+        title = new JLabel("REXOR", SwingConstants.CENTER);
         title.setFont(new Font("SansSerif", Font.BOLD, 40));
-        title.setForeground(MUTED);
+        title.setForeground(palette.muted());
         title.setBorder(new EmptyBorder(10, 0, 10, 0));
 
         chat = new JTextArea(WELCOME);
@@ -98,33 +120,33 @@ public class Graphics extends JPanel {
         chat.setLineWrap(true);          // long answers must wrap, not run off-screen
         chat.setWrapStyleWord(true);
         chat.setFont(new Font("SansSerif", Font.PLAIN, 15));
-        chat.setForeground(TEXT);
-        chat.setBackground(CHAT_BG);
-        chat.setCaretColor(TEXT);
+        chat.setForeground(palette.text());
+        chat.setBackground(palette.chat());
+        chat.setCaretColor(palette.text());
         chat.setBorder(new EmptyBorder(12, 14, 12, 14));
 
-        JScrollPane chatScroll = new JScrollPane(chat);
+        chatScroll = new JScrollPane(chat);
         chatScroll.setBorder(new EmptyBorder(0, 0, 12, 0));
-        chatScroll.getViewport().setBackground(CHAT_BG);
-        chatScroll.setBackground(CHAT_BG);
+        chatScroll.getViewport().setBackground(palette.chat());
+        chatScroll.setBackground(palette.chat());
         chatScroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER);
         chatScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 
         input = new JTextField();
         input.setFont(new Font("SansSerif", Font.BOLD, 15));
-        input.setBackground(INPUT_BG);
-        input.setForeground(TEXT);
-        input.setCaretColor(TEXT);
+        input.setBackground(palette.input());
+        input.setForeground(palette.text());
+        input.setCaretColor(palette.text());
         input.setPreferredSize(new Dimension(100, 48));
         input.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER, 1, true),
+                BorderFactory.createLineBorder(palette.border(), 1, true),
                 new EmptyBorder(6, 10, 6, 10) // top, left, bottom, right space inside box
         ));
         input.addActionListener(e -> submit());
 
         status = new JLabel("Ready", SwingConstants.LEFT);
         status.setFont(new Font("SansSerif", Font.PLAIN, 12));
-        status.setForeground(MUTED);
+        status.setForeground(palette.muted());
         status.setBorder(new EmptyBorder(6, 2, 0, 0));
 
         JPanel south = new JPanel(new BorderLayout());
@@ -145,14 +167,15 @@ public class Graphics extends JPanel {
         // Command field: one component, centred over the chat when it is needed.
         commandField = new JPasswordField();
         commandField.setFont(new Font("SansSerif", Font.PLAIN, 18));
-        commandField.setForeground(ACCENT);
-        commandField.setBackground(POPUP_BG);
-        commandField.setCaretColor(ACCENT);
+        commandField.setForeground(palette.accent());
+        commandField.setBackground(palette.popup());
+        commandField.setCaretColor(palette.accent());
         commandField.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER, 1, true),
+                BorderFactory.createLineBorder(palette.border(), 1, true),
                 new EmptyBorder(8, 12, 8, 12)
         ));
         commandField.setVisible(false);
+        commandField.setFocusTraversalKeysEnabled(false);  // Tab belongs to the suggestions
         commandField.addActionListener(e -> onBarSubmit());
         commandField.getInputMap(JComponent.WHEN_FOCUSED)
                 .put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "cancelBar");
@@ -161,6 +184,59 @@ public class Graphics extends JPanel {
             public void actionPerformed(ActionEvent e) {
                 cancelBar();
             }
+        });
+
+        // Suggestions: a small themed list under the field, only while typing.
+        suggestionModel = new DefaultListModel<>();
+        suggestions = new JList<>(suggestionModel);
+        suggestions.setFont(new Font("SansSerif", Font.PLAIN, 15));
+        suggestions.setBackground(palette.popup());
+        suggestions.setForeground(palette.accent());
+        suggestions.setSelectionBackground(palette.border());
+        suggestions.setSelectionForeground(palette.text());
+        suggestions.setFocusable(false);
+        suggestions.setFixedCellHeight(SUGGEST_ROW);
+        suggestions.setBorder(BorderFactory.createLineBorder(palette.border(), 1, true));
+        suggestions.setVisible(false);
+        suggestions.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value,
+                    int index, boolean selected, boolean focus) {
+                JLabel label = (JLabel) super.getListCellRendererComponent(
+                        list, value, index, selected, focus);
+                label.setBorder(new EmptyBorder(3, 12, 3, 12));
+                return label;
+            }
+        });
+        suggestions.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                int index = suggestions.locationToIndex(e.getPoint());
+                if (index < 0) return;
+                suggestions.setSelectedIndex(index);
+                completeSuggestion(index);
+            }
+        });
+
+        commandField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { updateSuggestions(); }
+            @Override public void removeUpdate(DocumentEvent e) { updateSuggestions(); }
+            @Override public void changedUpdate(DocumentEvent e) { updateSuggestions(); }
+        });
+        commandField.getInputMap(JComponent.WHEN_FOCUSED)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, 0), "nextSuggestion");
+        commandField.getActionMap().put("nextSuggestion", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) { moveSuggestion(1); }
+        });
+        commandField.getInputMap(JComponent.WHEN_FOCUSED)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0), "previousSuggestion");
+        commandField.getActionMap().put("previousSuggestion", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) { moveSuggestion(-1); }
+        });
+        commandField.getInputMap(JComponent.WHEN_FOCUSED)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0), "completeSuggestion");
+        commandField.getActionMap().put("completeSuggestion", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) { completeSuggestion(0); }
         });
 
         basePanel.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
@@ -187,6 +263,7 @@ public class Graphics extends JPanel {
 
         layeredPane.add(basePanel, JLayeredPane.DEFAULT_LAYER);
         layeredPane.add(commandField, JLayeredPane.POPUP_LAYER);
+        layeredPane.add(suggestions, JLayeredPane.POPUP_LAYER);
         frame.setContentPane(layeredPane);
         frame.setVisible(true);
 
@@ -289,7 +366,7 @@ public class Graphics extends JPanel {
         pendingTask = null;
         commandField.setEchoChar((char) 0);      // plain text for commands
         commandField.setText("");
-        setStatus("Commands: work · research · files · read · save · key · help");
+        setStatus("Commands: work · research · files · read · save · key · light · dark · help");
         showBar();
     }
 
@@ -304,6 +381,7 @@ public class Graphics extends JPanel {
     }
 
     private void showBar() {
+        hideSuggestions();
         updateBounds();
         commandField.setVisible(true);
         layeredPane.repaint();
@@ -330,6 +408,7 @@ public class Graphics extends JPanel {
         pendingTask = null;
         pendingFileMode = false;
         keyMode = false;
+        hideSuggestions();
         layeredPane.repaint();
         input.requestFocusInWindow();
     }
@@ -361,7 +440,85 @@ public class Graphics extends JPanel {
             return;
         }
 
+        if (!keyMode && suggestions.isVisible() && !text.isEmpty() && !isCommandName(text)) {
+            completeSuggestion(-1);      // "re" + Enter becomes "read "
+            return;
+        }
         runCommand(text);
+    }
+
+    // ------------------------------------------------------------- suggestions
+
+    /** Shows every command that starts with what is typed, under the field. */
+    private void updateSuggestions() {
+        if (keyMode || choosing || !commandField.isVisible()) return;
+
+        String raw = new String(commandField.getPassword());
+        String prefix = raw.trim();
+        if (prefix.isEmpty() || raw.endsWith(" ") || prefix.indexOf(' ') >= 0) {
+            hideSuggestions();
+            return;
+        }
+
+        List<String> matches = new ArrayList<>();
+        for (String usage : COMMAND_USAGE) {
+            String name = usage.split(" ")[0];
+            if (name.regionMatches(true, 0, prefix, 0, prefix.length())) matches.add(usage);
+        }
+        if (matches.isEmpty()) {
+            hideSuggestions();
+            return;
+        }
+
+        suggestionModel.clear();
+        for (String match : matches) suggestionModel.addElement(match);
+        suggestions.setSelectedIndex(0);
+        suggestions.setVisible(true);
+        updateBounds();
+        layeredPane.repaint();
+    }
+
+    private void hideSuggestions() {
+        suggestionModel.clear();
+        suggestions.setVisible(false);
+    }
+
+    /**
+     * Puts a suggestion in the field, with a space when it takes an argument.
+     * A negative index means "the highlighted one"; Tab passes 0.
+     */
+    private void completeSuggestion(int index) {
+        if (!suggestions.isVisible() || suggestionModel.isEmpty()) return;
+
+        if (index < 0) index = Math.max(0, suggestions.getSelectedIndex());
+        index = Math.min(index, suggestionModel.size() - 1);
+        String usage = suggestionModel.get(index);
+        String name = usage.split(" ")[0];
+        String text = usage.contains(" ") ? name + " " : name;
+
+        choosing = true;
+        try {
+            commandField.setText(text);
+        } finally {
+            choosing = false;
+        }
+        commandField.setCaretPosition(text.length());
+        hideSuggestions();
+        commandField.requestFocusInWindow();
+    }
+
+    private void moveSuggestion(int step) {
+        if (!suggestions.isVisible() || suggestionModel.isEmpty()) return;
+        int index = suggestions.getSelectedIndex() + step;
+        index = Math.max(0, Math.min(suggestionModel.size() - 1, index));
+        suggestions.setSelectedIndex(index);
+    }
+
+    private boolean isCommandName(String text) {
+        for (String usage : COMMAND_USAGE) {
+            if (usage.split(" ")[0].equalsIgnoreCase(text)) return true;
+        }
+        return false;
     }
 
     // --------------------------------------------------------------- commands
@@ -380,6 +537,16 @@ public class Graphics extends JPanel {
         if (text.equalsIgnoreCase("help") || text.equals("?")) {
             append(HELP);
             setStatus("Commands shown.");
+            return;
+        }
+        if (text.equalsIgnoreCase("light")) {
+            applyTheme(LIGHT);
+            setStatus("Light mode.");
+            return;
+        }
+        if (text.equalsIgnoreCase("dark")) {
+            applyTheme(DARK);
+            setStatus("Dark mode.");
             return;
         }
         if (text.equalsIgnoreCase("quit") || text.equalsIgnoreCase("exit")) {
@@ -510,6 +677,47 @@ public class Graphics extends JPanel {
 
     // ---------------------------------------------------------------- drawing
 
+    /** Paints every part of the window in one palette. */
+    private void applyTheme(Palette next) {
+        palette = next;
+        Color bg = next.bg();
+        Color border = next.border();
+
+        layeredPane.setBackground(bg);
+        basePanel.setBackground(bg);
+        title.setForeground(next.muted());
+
+        chat.setBackground(next.chat());
+        chat.setForeground(next.text());
+        chat.setCaretColor(next.text());
+        chatScroll.getViewport().setBackground(next.chat());
+        chatScroll.setBackground(next.chat());
+
+        input.setBackground(next.input());
+        input.setForeground(next.text());
+        input.setCaretColor(next.text());
+        input.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(border, 1, true),
+                new EmptyBorder(6, 10, 6, 10)));
+
+        status.setForeground(next.muted());
+
+        commandField.setBackground(next.popup());
+        commandField.setForeground(next.accent());
+        commandField.setCaretColor(next.accent());
+        commandField.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(border, 1, true),
+                new EmptyBorder(8, 12, 8, 12)));
+
+        suggestions.setBackground(next.popup());
+        suggestions.setForeground(next.accent());
+        suggestions.setSelectionBackground(border);
+        suggestions.setSelectionForeground(next.text());
+        suggestions.setBorder(BorderFactory.createLineBorder(border, 1, true));
+
+        layeredPane.repaint();
+    }
+
     private void updateBounds() {
         int w = layeredPane.getWidth();
         int h = layeredPane.getHeight();
@@ -518,7 +726,14 @@ public class Graphics extends JPanel {
 
         int cmdW = Math.min(520, Math.max(220, w - 80));
         int cmdH = 48;
-        commandField.setBounds((w - cmdW) / 2, (h - cmdH) / 2, cmdW, cmdH);
+        int cmdX = (w - cmdW) / 2;
+        int cmdY = (h - cmdH) / 2;
+        commandField.setBounds(cmdX, cmdY, cmdW, cmdH);
+
+        if (!suggestionModel.isEmpty()) {
+            int listH = suggestionModel.size() * SUGGEST_ROW + 2;
+            suggestions.setBounds(cmdX, cmdY + cmdH + 4, cmdW, listH);
+        }
     }
 
     private void startThinking(String prefix) {

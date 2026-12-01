@@ -28,17 +28,18 @@ class Main {
 
     private static void printHelp() {
         System.out.println("""
-                REXOR — Research, Review, Refine
+                REXOR — Better answers. Real file work.
 
-                  java -jar rexor-0.2.0.jar             open the window (default)
-                  java -jar rexor-0.2.0.jar --terminal  use the text console
-                  java -jar rexor-0.2.0.jar --help      show this help
+                  java -jar rexor-0.2.5.jar             open the window (default)
+                  java -jar rexor-0.2.5.jar --terminal  use the text console
+                  java -jar rexor-0.2.5.jar --help      show this help
 
                 The API key is read from api-key.txt. If it is missing, REXOR asks
                 for it once and saves it.
 
                 Inside the window: Enter sends a task, Ctrl+/ opens commands
-                (work, research, files, read, save, key, clear, help, quit).
+                (work, research, files, read, save, key, light, dark, clear,
+                help, quit).
                 Type "work" to switch to the file agent, which edits only
                 inside the rexor-workspace/ folder. "save <file>" writes the
                 last research answer there, and "read <file>" shows it and
@@ -46,7 +47,7 @@ class Main {
     }
 
     public static void terminal() {
-        System.out.println("REXOR - Research, Review, Refine");
+        System.out.println("REXOR — Better answers. Real file work.");
 
         Scanner scanner = new Scanner(System.in);
         if (!ensureApiKey(scanner)) return;
