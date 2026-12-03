@@ -1,6 +1,5 @@
 
 
-# REXOR
 <h1 align="center">REXOR</h1>
 <div align="center">
 
