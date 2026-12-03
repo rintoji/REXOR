@@ -1,6 +1,6 @@
 
-
-<h1 align="center">REXOR</h1>
+#REXOR
+<br>
 <div align="center">
 
 <img src="docs/REXOR.Dark_gray.png" alt="REXOR" width="200">
